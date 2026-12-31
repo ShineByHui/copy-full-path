@@ -233,6 +233,8 @@ fn ui_about_page_shows_app_info() {
         .find(Role::Label, r"C:\Tools\CopyFullPath.exe")
         .is_some());
     assert!(harness.find(Role::Label, r"HKCU\Software\CopyFullPath").is_some());
+    assert!(harness.find(Role::Label, GITHUB_URL).is_some());
+    assert!(harness.find(Role::Button, "打开 GitHub").is_some());
     assert!(harness.find(Role::Button, "卸载").is_none());
 
     harness.click(Role::Tab, "设置");

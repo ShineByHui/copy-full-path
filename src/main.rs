@@ -6,13 +6,15 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use cpui::{App, Bitmap, IconName, Options, Ui};
+use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MessageBoxW,
+    MB_ICONERROR, MB_OK, MB_SETFOREGROUND, MessageBoxW, SW_SHOWNORMAL,
 };
 use winreg::RegKey;
 use winreg::enums::HKEY_CURRENT_USER;
 
 const MENU_KEY: &str = "CopyFullPath";
+const GITHUB_URL: &str = "https://github.com/ShineByHui/copy-full-path.git";
 const MENU_LABEL: &str = "复制绝对路径";
 const SCOPES: [&str; 3] = ["*", "Directory", "Drive"];
 const CLASSES_KEY: &str = r"Software\Classes";
@@ -210,6 +212,21 @@ fn show_error_box(title: &str, message: &str) {
             message.as_ptr(),
             title.as_ptr(),
             MB_OK | MB_ICONERROR | MB_SETFOREGROUND,
+        );
+    }
+}
+
+fn open_url(url: &str) {
+    let operation: Vec<u16> = "open".encode_utf16().chain(std::iter::once(0)).collect();
+    let target: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
+    unsafe {
+        ShellExecuteW(
+            std::ptr::null_mut(),
+            operation.as_ptr(),
+            target.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
         );
     }
 }
@@ -430,6 +447,16 @@ impl ManagerApp {
                 info_row(ui, "程序路径", &exe.display().to_string(), true);
             }
             info_row(ui, "配置存储", &format!(r"HKCU\{CONFIG_KEY}"), true);
+            info_row(ui, "GitHub", GITHUB_URL, true);
+            if ui
+                .button("打开 GitHub")
+                .outline()
+                .icon(IconName::ExternalLink)
+                .w_fill()
+                .clicked()
+            {
+                open_url(GITHUB_URL);
+            }
         });
 
         ui.text("使用 Rust + CPUI 构建").muted().text_sm();

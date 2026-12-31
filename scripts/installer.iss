@@ -9,6 +9,10 @@
 #ifndef OutputDir
   #define OutputDir "..\dist"
 #endif
+; 图标按内容哈希命名，Icon 注册表指向它；图标更新后路径变化，避免 Explorer 缓存旧图标
+#ifndef IconName
+  #define IconName "CopyFullPath.ico"
+#endif
 
 #define AppName "CopyFullPath"
 #define MenuLabel "复制绝对路径"
@@ -44,6 +48,7 @@ Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: 
 
 [Files]
 Source: "{#AppExe}"; DestDir: "{app}"; DestName: "CopyFullPath.exe"; Flags: ignoreversion
+Source: "..\assets\icon.ico"; DestDir: "{app}"; DestName: "{#IconName}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\CopyFullPath.exe"
@@ -53,13 +58,13 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\CopyFullPath.exe"; Tasks: des
 [Registry]
 ; 与程序面板「安装到右键菜单」写入相同结构和值；uninsdeletekey 保证卸载时连带 command 子键一起清掉
 Root: HKCU; Subkey: "Software\Classes\*\shell\CopyFullPath"; ValueType: string; ValueName: ""; ValueData: "{#MenuLabel}"; Tasks: contextmenu; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\*\shell\CopyFullPath"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\CopyFullPath.exe"",0"; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\*\shell\CopyFullPath"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#IconName}"""; Tasks: contextmenu
 Root: HKCU; Subkey: "Software\Classes\*\shell\CopyFullPath\command"; ValueType: string; ValueName: ""; ValueData: """{app}\CopyFullPath.exe"" --copy ""%1"""; Tasks: contextmenu
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\CopyFullPath"; ValueType: string; ValueName: ""; ValueData: "{#MenuLabel}"; Tasks: contextmenu; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\Directory\shell\CopyFullPath"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\CopyFullPath.exe"",0"; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\Directory\shell\CopyFullPath"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#IconName}"""; Tasks: contextmenu
 Root: HKCU; Subkey: "Software\Classes\Directory\shell\CopyFullPath\command"; ValueType: string; ValueName: ""; ValueData: """{app}\CopyFullPath.exe"" --copy ""%1"""; Tasks: contextmenu
 Root: HKCU; Subkey: "Software\Classes\Drive\shell\CopyFullPath"; ValueType: string; ValueName: ""; ValueData: "{#MenuLabel}"; Tasks: contextmenu; Flags: uninsdeletekey
-Root: HKCU; Subkey: "Software\Classes\Drive\shell\CopyFullPath"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\CopyFullPath.exe"",0"; Tasks: contextmenu
+Root: HKCU; Subkey: "Software\Classes\Drive\shell\CopyFullPath"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\{#IconName}"""; Tasks: contextmenu
 Root: HKCU; Subkey: "Software\Classes\Drive\shell\CopyFullPath\command"; ValueType: string; ValueName: ""; ValueData: """{app}\CopyFullPath.exe"" --copy ""%1"""; Tasks: contextmenu
 
 [Run]

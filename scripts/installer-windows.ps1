@@ -32,8 +32,25 @@ $exe = Join-Path $root 'dist\CopyFullPath.exe'
 $dist = Join-Path $root 'dist'
 $iss = Join-Path $PSScriptRoot 'installer.iss'
 
+# 与 build.rs 相同的 FNV-1a 哈希：生成随图标内容变化的 ico 文件名，避免 Explorer 缓存旧菜单图标
+Add-Type -TypeDefinition @"
+public static class CopyFullPathIcon {
+    public static string FileName(byte[] data) {
+        unchecked {
+            ulong hash = 14695981039346656037UL;
+            foreach (byte b in data) {
+                hash ^= b;
+                hash *= 1099511628211UL;
+            }
+            return "CopyFullPath-" + hash.ToString("x16") + ".ico";
+        }
+    }
+}
+"@
+$iconName = [CopyFullPathIcon]::FileName([System.IO.File]::ReadAllBytes((Join-Path $root 'assets\icon.ico')))
+
 Write-Host '正在编译安装包...'
-& $iscc "/DAppVersion=$version" "/DAppExe=$exe" "/DOutputDir=$dist" $iss
+& $iscc "/DAppVersion=$version" "/DAppExe=$exe" "/DOutputDir=$dist" "/DIconName=$iconName" $iss
 if ($LASTEXITCODE -ne 0) { throw 'ISCC 编译安装包失败' }
 
 $setup = Join-Path $dist "CopyFullPath-Setup-$version.exe"

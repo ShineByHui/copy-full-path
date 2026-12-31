@@ -14,6 +14,7 @@ use winreg::RegKey;
 use winreg::enums::HKEY_CURRENT_USER;
 
 const MENU_KEY: &str = "CopyFullPath";
+const ICON_FILE_NAME: &str = env!("ICON_FILE_NAME");
 const GITHUB_URL: &str = "https://github.com/ShineByHui/copy-full-path.git";
 const MENU_LABEL: &str = "复制绝对路径";
 const SCOPES: [&str; 3] = ["*", "Directory", "Drive"];
@@ -80,6 +81,17 @@ fn icon_for(exe: &Path) -> String {
     format!("\"{}\",0", exe.display())
 }
 
+// 优先用 exe 同目录下随安装包分发的哈希 ico：路径随图标内容变化，避免 Explorer 缓存旧菜单图标
+fn icon_value_for(exe: &Path) -> String {
+    if let Some(dir) = exe.parent() {
+        let ico = dir.join(ICON_FILE_NAME);
+        if ico.is_file() {
+            return format!("\"{}\"", ico.display());
+        }
+    }
+    icon_for(exe)
+}
+
 #[derive(Clone)]
 struct Registry {
     classes_key: String,
@@ -140,7 +152,7 @@ impl Registry {
             io::Error::new(io::ErrorKind::NotFound, "无法获取当前程序路径")
         })?;
         let cmd = command_for(exe);
-        let icon = icon_for(exe);
+        let icon = icon_value_for(exe);
         let hkcu = RegKey::predef(HKEY_CURRENT_USER);
 
         for scope in SCOPES {

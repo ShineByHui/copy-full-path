@@ -161,6 +161,39 @@ fn install_state_lifecycle() {
 }
 
 #[test]
+fn install_prefers_bundled_icon_file() {
+    let test = TestRegistry::new();
+    let dir = std::env::temp_dir().join(format!(
+        "copy_full_path_icon_test_{}_{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let exe = dir.join("CopyFullPath.exe");
+    let ico = dir.join(ICON_FILE_NAME);
+    std::fs::write(&exe, b"").unwrap();
+    std::fs::write(&ico, b"").unwrap();
+
+    let registry = Registry {
+        classes_key: test.registry.classes_key.clone(),
+        config_key: test.registry.config_key.clone(),
+        exe: Some(exe),
+    };
+    registry.install().unwrap();
+    let base = registry.menu_key("Drive");
+    let expected_icon = format!("\"{}\"", ico.display());
+    assert_eq!(
+        reg_value(&base, "Icon").as_deref(),
+        Some(expected_icon.as_str())
+    );
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn ui_install_and_uninstall_flow() {
     let test = TestRegistry::new();
     let mut harness = harness(&test.registry);

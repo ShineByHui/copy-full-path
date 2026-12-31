@@ -46,7 +46,7 @@ fn reg_value(path: &str, name: &str) -> Option<String> {
 
 fn harness(registry: &Registry) -> Harness<ManagerApp> {
     Harness::with(
-        Setup::new().size(440, 560),
+        Setup::new().size(440, 600),
         ManagerApp::new(registry.clone()),
     )
 }
@@ -215,4 +215,27 @@ fn ui_format_controls_save_config_and_update_preview() {
     harness.click(Role::Switch, "带双引号");
     assert!(!harness.app.config.quoted);
     assert_eq!(test.registry.load_config().quoted, false);
+}
+
+#[test]
+fn ui_about_page_shows_app_info() {
+    let test = TestRegistry::new();
+    let mut harness = harness(&test.registry);
+
+    harness.click(Role::Tab, "关于");
+    assert!(harness
+        .find(
+            Role::Label,
+            &format!("版本 {}", env!("CARGO_PKG_VERSION"))
+        )
+        .is_some());
+    assert!(harness
+        .find(Role::Label, r"C:\Tools\CopyFullPath.exe")
+        .is_some());
+    assert!(harness.find(Role::Label, r"HKCU\Software\CopyFullPath").is_some());
+    assert!(harness.find(Role::Button, "卸载").is_none());
+
+    harness.click(Role::Tab, "设置");
+    assert!(harness.find(Role::Button, "卸载").is_some());
+    assert!(harness.find(Role::Label, "复制格式").is_some());
 }

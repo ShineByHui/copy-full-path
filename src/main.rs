@@ -63,6 +63,13 @@ enum InstallState {
     Stale,
 }
 
+#[derive(Default, PartialEq, Clone, Copy)]
+enum Page {
+    #[default]
+    Settings,
+    About,
+}
+
 fn command_for(exe: &Path) -> String {
     format!("\"{}\" --copy \"%1\"", exe.display())
 }
@@ -212,6 +219,7 @@ struct ManagerApp {
     state: InstallState,
     config: CopyConfig,
     icon: Option<Bitmap>,
+    page: Page,
     error: Option<String>,
 }
 
@@ -224,6 +232,7 @@ impl ManagerApp {
             state,
             config,
             icon: Bitmap::from_png(include_bytes!("../assets/icon.png")).ok(),
+            page: Page::Settings,
             error: None,
         }
     }
@@ -237,7 +246,7 @@ impl Default for ManagerApp {
 
 impl App for ManagerApp {
     fn ui(&mut self, ui: &mut Ui<'_>) {
-        ui.scroll().fill().p(24).gap(16).children(|ui| {
+        ui.column().fill().p(24).gap(14).children(|ui| {
             ui.row().w_fill().items_center().gap(14).children(|ui| {
                 if let Some(icon) = &self.icon {
                     ui.image(icon).size(48, 48).alt("CopyFullPath");
@@ -250,138 +259,192 @@ impl App for ManagerApp {
                 });
             });
 
-            ui.card().gap(14).children(|ui| {
-                ui.row().w_fill().items_center().gap(12).children(|ui| {
-                    ui.column().w_fill().gap(4).children(|ui| {
-                        ui.text("右键菜单").muted().text_sm();
-                        let detail = match self.state {
-                            InstallState::Installed => "已添加到文件、文件夹和磁盘",
-                            InstallState::Stale => "程序路径已变化或安装不完整，请重新安装",
-                            InstallState::Missing => "尚未添加到系统右键菜单",
-                        };
-                        ui.text(detail);
-                    });
-                    match self.state {
-                        InstallState::Installed => {
-                            ui.badge("已启用").success().icon(IconName::Success);
-                        }
-                        InstallState::Stale => {
-                            ui.badge("需重新安装").warning().icon(IconName::Warning);
-                        }
-                        InstallState::Missing => {
-                            ui.badge("未安装");
-                        }
-                    }
-                });
+            let tabs = [(Page::Settings, "设置"), (Page::About, "关于")];
+            let _ = ui.tabs(&mut self.page, &tabs).line().changed();
 
-                ui.row().w_fill().gap(8).children(|ui| {
-                    let installed = self.state == InstallState::Installed;
-                    let label = if installed {
-                        "重新安装"
-                    } else {
-                        "安装到右键菜单"
-                    };
-                    let icon = if installed {
-                        IconName::RotateCcw
-                    } else {
-                        IconName::Download
-                    };
-                    if ui.button(label).primary().icon(icon).w_fill().clicked() {
-                        match self.registry.install() {
-                            Ok(()) => self.error = None,
-                            Err(err) => self.error = Some(format!("安装失败：{err}")),
-                        }
-                        self.state = self.registry.install_state();
-                    }
-                    if ui
-                        .button("卸载")
-                        .outline()
-                        .icon(IconName::Trash)
-                        .w_fill()
-                        .disabled(self.state == InstallState::Missing)
-                        .clicked()
-                    {
-                        match self.registry.uninstall() {
-                            Ok(()) => self.error = None,
-                            Err(err) => self.error = Some(format!("卸载失败：{err}")),
-                        }
-                        self.state = self.registry.install_state();
-                    }
-                });
-            });
-
-            ui.card().gap(12).children(|ui| {
-                ui.column().gap(4).children(|ui| {
-                    ui.text("复制格式").font_bold();
-                    ui.text("选择路径分隔符，可选是否在路径外加双引号")
-                        .muted()
-                        .text_sm();
-                });
-
-                let separator_changed = ui
-                    .segmented(&mut self.config.separator)
-                    .w_fill()
-                    .aria_label("路径分隔符")
-                    .children(|group| {
-                        group.item(Separator::Backslash, r"反斜杠 C:\foo");
-                        group.item(Separator::ForwardSlash, r"正斜杠 C:/foo");
-                    });
-
-                let quoted_changed = ui
-                    .row()
-                    .w_fill()
-                    .items_center()
-                    .justify_between()
-                    .children(|ui| {
-                        ui.column().gap(2).children(|ui| {
-                            ui.text("带双引号");
-                            ui.text("复制结果前后加上双引号").muted().text_sm();
-                        });
-                        ui.switch(&mut self.config.quoted, "")
-                            .aria_label("带双引号")
-                            .changed()
-                    });
-
-                if separator_changed || quoted_changed {
-                    match self.registry.save_config(self.config) {
-                        Ok(()) => self.error = None,
-                        Err(err) => self.error = Some(format!("保存格式失败：{err}")),
-                    }
-                }
-
-                ui.column()
-                    .w_fill()
-                    .gap(4)
-                    .px(12)
-                    .py(10)
-                    .bg_muted()
-                    .rounded_md()
-                    .children(|ui| {
-                        ui.text("预览").muted().text_sm();
-                        ui.text(self.config.apply(r"C:\Users\demo\file.txt"))
-                            .mono()
-                            .text_sm();
-                    });
-            });
-
-            let error_closed = match &self.error {
-                Some(err) => ui.alert(err).danger().closable().closed(),
-                None => false,
-            };
-            if error_closed {
-                self.error = None;
-            }
-
-            ui.column().gap(2).children(|ui| {
-                ui.text("安装后，在文件、文件夹或磁盘上右键即可看到「复制绝对路径」。")
-                    .muted()
-                    .text_sm();
-                ui.text("Windows 11 中位于「显示更多选项」菜单内。")
-                    .muted()
-                    .text_sm();
+            ui.scroll().fill().gap(16).children(|ui| match self.page {
+                Page::Settings => self.settings_ui(ui),
+                Page::About => self.about_ui(ui),
             });
         });
     }
+}
+
+impl ManagerApp {
+    fn settings_ui(&mut self, ui: &mut Ui<'_>) {
+        ui.card().gap(14).children(|ui| {
+            ui.row().w_fill().items_center().gap(12).children(|ui| {
+                ui.column().w_fill().gap(4).children(|ui| {
+                    ui.text("右键菜单").muted().text_sm();
+                    let detail = match self.state {
+                        InstallState::Installed => "已添加到文件、文件夹和磁盘",
+                        InstallState::Stale => "程序路径已变化或安装不完整，请重新安装",
+                        InstallState::Missing => "尚未添加到系统右键菜单",
+                    };
+                    ui.text(detail);
+                });
+                match self.state {
+                    InstallState::Installed => {
+                        ui.badge("已启用").success().icon(IconName::Success);
+                    }
+                    InstallState::Stale => {
+                        ui.badge("需重新安装").warning().icon(IconName::Warning);
+                    }
+                    InstallState::Missing => {
+                        ui.badge("未安装");
+                    }
+                }
+            });
+
+            ui.row().w_fill().gap(8).children(|ui| {
+                let installed = self.state == InstallState::Installed;
+                let label = if installed {
+                    "重新安装"
+                } else {
+                    "安装到右键菜单"
+                };
+                let icon = if installed {
+                    IconName::RotateCcw
+                } else {
+                    IconName::Download
+                };
+                if ui.button(label).primary().icon(icon).w_fill().clicked() {
+                    match self.registry.install() {
+                        Ok(()) => self.error = None,
+                        Err(err) => self.error = Some(format!("安装失败：{err}")),
+                    }
+                    self.state = self.registry.install_state();
+                }
+                if ui
+                    .button("卸载")
+                    .outline()
+                    .icon(IconName::Trash)
+                    .w_fill()
+                    .disabled(self.state == InstallState::Missing)
+                    .clicked()
+                {
+                    match self.registry.uninstall() {
+                        Ok(()) => self.error = None,
+                        Err(err) => self.error = Some(format!("卸载失败：{err}")),
+                    }
+                    self.state = self.registry.install_state();
+                }
+            });
+        });
+
+        ui.card().gap(12).children(|ui| {
+            ui.column().gap(4).children(|ui| {
+                ui.text("复制格式").font_bold();
+                ui.text("选择路径分隔符，可选是否在路径外加双引号")
+                    .muted()
+                    .text_sm();
+            });
+
+            let separator_changed = ui
+                .segmented(&mut self.config.separator)
+                .w_fill()
+                .aria_label("路径分隔符")
+                .children(|group| {
+                    group.item(Separator::Backslash, r"反斜杠 C:\foo");
+                    group.item(Separator::ForwardSlash, r"正斜杠 C:/foo");
+                });
+
+            let quoted_changed = ui
+                .row()
+                .w_fill()
+                .items_center()
+                .justify_between()
+                .children(|ui| {
+                    ui.column().gap(2).children(|ui| {
+                        ui.text("带双引号");
+                        ui.text("复制结果前后加上双引号").muted().text_sm();
+                    });
+                    ui.switch(&mut self.config.quoted, "")
+                        .aria_label("带双引号")
+                        .changed()
+                });
+
+            if separator_changed || quoted_changed {
+                match self.registry.save_config(self.config) {
+                    Ok(()) => self.error = None,
+                    Err(err) => self.error = Some(format!("保存格式失败：{err}")),
+                }
+            }
+
+            ui.column()
+                .w_fill()
+                .gap(4)
+                .px(12)
+                .py(10)
+                .bg_muted()
+                .rounded_md()
+                .children(|ui| {
+                    ui.text("预览").muted().text_sm();
+                    ui.text(self.config.apply(r"C:\Users\demo\file.txt"))
+                        .mono()
+                        .text_sm();
+                });
+        });
+
+        let error_closed = match &self.error {
+            Some(err) => ui.alert(err).danger().closable().closed(),
+            None => false,
+        };
+        if error_closed {
+            self.error = None;
+        }
+
+        ui.column().gap(2).children(|ui| {
+            ui.text("安装后，在文件、文件夹或磁盘上右键即可看到「复制绝对路径」。")
+                .muted()
+                .text_sm();
+            ui.text("Windows 11 中位于「显示更多选项」菜单内。")
+                .muted()
+                .text_sm();
+        });
+    }
+
+    fn about_ui(&mut self, ui: &mut Ui<'_>) {
+        ui.card().gap(14).children(|ui| {
+            ui.row().w_fill().items_center().gap(14).children(|ui| {
+                if let Some(icon) = &self.icon {
+                    ui.image(icon).size(64, 64).alt("CopyFullPath");
+                }
+                ui.column().gap(4).children(|ui| {
+                    ui.text("CopyFullPath").font_bold();
+                    ui.text(format_args!("版本 {}", env!("CARGO_PKG_VERSION")))
+                        .muted()
+                        .text_sm();
+                });
+            });
+            ui.text("右键一键复制文件或文件夹的完整路径，支持反斜杠与正斜杠切换，并可选择在路径外加双引号。")
+                .muted()
+                .text_sm();
+        });
+
+        ui.card().gap(10).children(|ui| {
+            ui.text("应用信息").font_bold();
+            info_row(ui, "菜单名称", MENU_LABEL, false);
+            info_row(ui, "支持范围", "文件、文件夹、磁盘", false);
+            if let Some(exe) = &self.registry.exe {
+                info_row(ui, "程序路径", &exe.display().to_string(), true);
+            }
+            info_row(ui, "配置存储", &format!(r"HKCU\{CONFIG_KEY}"), true);
+        });
+
+        ui.text("使用 Rust + CPUI 构建").muted().text_sm();
+    }
+}
+
+fn info_row(ui: &mut Ui<'_>, label: &str, value: &str, mono: bool) {
+    ui.column().w_fill().gap(2).children(|ui| {
+        ui.text(label).muted().text_sm();
+        if mono {
+            ui.text(value).mono().text_sm();
+        } else {
+            ui.text(value).text_sm();
+        }
+    });
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -402,7 +465,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let app = ManagerApp::default();
-    let mut options = Options::new("CopyFullPath").size(440, 560);
+    let mut options = Options::new("CopyFullPath").size(440, 600);
     if let Some(icon) = app.icon.clone() {
         options = options.icon(icon);
     }
